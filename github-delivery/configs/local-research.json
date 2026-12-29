@@ -1,0 +1,21 @@
+{
+  "source": "synthetic",
+  "dataset": "inbox",
+  "mode": "research",
+  "start": "2024-09-30",
+  "end": "2024-10-11",
+  "capital": 1000000,
+  "pool": 100,
+  "count": 5,
+  "cap": 20,
+  "window": 32,
+  "samples": 1,
+  "seed": 42,
+  "batch": 16,
+  "temperature": 1,
+  "top_p": 0.9,
+  "top_k": 0,
+  "rules": [],
+  "switch": "off",
+  "hypothesis": "核对空规则 A/B 的信号、成交与账本是否一致"
+}

@@ -1,0 +1,14 @@
+{
+  "source": "user",
+  "dataset": "inbox",
+  "mode": "benchmark",
+  "pool": 100,
+  "count": 5,
+  "window": 32,
+  "samples": 8,
+  "seed": 42,
+  "batch": 16,
+  "temperature": 0.2,
+  "top_p": 0.9,
+  "top_k": 0
+}
