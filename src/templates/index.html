@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双轨研究台 · Kronos × Qlib</title>
+<link href="/static/style.css?v=alignment-1" rel="stylesheet">
+</head>
+<body>
+<header><div><b class="mark">K</b><strong>双轨研究台</strong><small>KRONOS × QLIB</small></div><span>●　仅本机　 /　模拟研究</span></header>
+<main>
+<section class="intro"><div><small>策略实验室　 /　01</small><h1>把选股想法放进对照实验</h1>
+<p>A 线保留原版预测，B 线加入你的规则。两线共用打分和撮合，分别检验 1 日与 5 日调仓。</p></div>
+<div class="buttons"><button id="folder">打开数据目录 ↗</button><a href="/template">下载 CSV 模板 ↓</a></div></section>
+<div class="workspace"><form id="form">
+<div class="box">
+<h2><i>01</i>数据与任务</h2>
+<div class="fields">
+<label>日线来源<select name="source"><option value="synthetic">合成行情 · 120 只</option><option value="user">自备日线 · bars.csv</option></select></label>
+<label>运行模式<select name="mode">{% for k,v in modes.items() %}<option value="{{k}}" {% if k=='research' %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
+<input type="hidden" name="dataset" value="inbox">
+<label>起始日期<input type="date" name="start"></label><label>截止日期<input type="date" name="end"></label>
+<label class="user">最早系统看盘月份<input type="month" name="experience"></label>
+<label class="user">下一交易日 · 仅前瞻<input type="date" name="next_day"></label></div>
+<label class="space">Kronos 打分方式<select name="score_mode">
+<option value="close">原版 · 今日收盘到次日预测收盘</option>
+<option value="open_open">开盘到开盘 · 1 日对照实验</option>
+</select></label>
+<p class="hint" id="hint"></p>
+<div class="fund-controls">
+<h3>资金与股票池</h3>
+<div class="fund-grid">
+<label>起始资金（元）<input name="capital" type="number" min="1" max="100000000000" step="any" required></label>
+<label>候选股票池（只）<input name="pool" type="number" min="1" max="10000" step="1" required></label>
+<label>两线持仓名额<input name="count" type="number" min="1" max="10000" step="1" required></label>
+</div>
+<p id="fund-summary" class="fund-summary" aria-live="polite"></p>
+<p id="fund-warning" class="fund-warning" hidden></p>
+</div>
+</div>
+<div class="box strategy-box">
+<h2>我的选股规则 <em>B 线</em></h2>
+<nav class="strategy-nav" aria-label="编辑与核对">
+<a href="#manual-rules">手动编辑</a><a href="#strategy-verify">核对条件</a><a href="#strategy-chat">Codex 聊天</a>
+</nav>
+<section id="manual-rules" class="strategy-section" aria-labelledby="manual-title">
+<h3 id="manual-title">手动编辑</h3>
+<label class="rule-combiner">买入条件关系<select name="rule_match"><option value="all">全部满足（AND）</option><option value="any">满足任一条（OR）</option></select></label>
+<p id="empty-rules">尚无通用买入条件。添加指标后，可修改比较方式和阈值。</p>
+<div id="rules"></div>
+<button type="button" id="add" class="strategy-secondary">＋ 添加买入条件</button>
+<label class="space">实验模板<select id="experiment-template">
+<option value="">通用条件</option>
+<option value="ma-wick">均线缠绕与上影卖出 · 探索模板</option>
+</select></label>
+<fieldset id="experiment-parameters" hidden disabled>
+<details id="patterns" class="space"><summary>均线买入与持仓卖出</summary>
+<p>每日收盘识别，次日开盘模拟成交。卖出每天检查，包括 5 日调仓之间。</p>
+<label><input type="checkbox" name="pattern_entry">启用均线缠绕买入</label>
+<div class="fields"><label>连续交易日数<input name="pattern_days" type="number" min="1" max="60"></label>
+<label>MA5/10/20 最大间距（%）<input name="pattern_spread" type="number" min="0.01" max="30" step="any"></label></div>
+<label><input type="checkbox" name="pattern_exit">启用放量滞涨长上影卖出</label>
+<div class="fields"><label>较前 5 日均量至少（倍）<input name="pattern_volume" type="number" min="1" max="20" step="any"></label>
+<label>当日涨幅下限（%）<input name="pattern_change_min" type="number" min="-30" max="30" step="any"></label>
+<label>当日涨幅上限（%）<input name="pattern_change_max" type="number" min="-30" max="30" step="any"></label>
+<label>上影占最高与最低价差至少（%）<input name="pattern_wick" type="number" min="1" max="100" step="any"></label></div>
+</details>
+<details id="pattern-chat" class="space"><summary>形态阈值本地批量试验</summary>
+<div class="buttons">
+<button type="button" id="pattern-local">生成本地候选</button>
+<button type="button" id="pattern-load" hidden>载入第一组</button>
+<button type="button" id="pattern-batch" hidden>运行全部候选</button></div>
+<div id="pattern-answer" aria-live="polite"></div><div id="pattern-trials" aria-live="polite"></div>
+</details>
+</fieldset>
+<div class="fields space"><label>市场情绪指标<select name="switch" aria-describedby="market-switch-hint">{% for key, item in sentiment.items() %}<option value="{{ key }}">{{ item.label }}{% if item.unit and key != 'external' %}（{{ item.unit }}）{% endif %}</option>{% endfor %}</select></label>
+<label>满足此比较时关闭 B 线<select name="switch_op"><option value=">=">≥ 大于或等于</option><option value="<=">≤ 小于或等于</option><option value=">">&gt; 大于</option><option value="<">&lt; 小于</option></select></label>
+<label><span id="market-threshold-label">关闭阈值</span><input name="threshold" type="number" min="-100000" max="100000" step="any" required aria-describedby="market-switch-hint"></label>
+<label>B 线目标仓位比例（%）<input name="exposure" type="number" min="0" max="100" step="any" required></label></div>
+<p id="market-switch-hint" role="status"></p>
+</section>
+<section id="strategy-verify" class="strategy-section" aria-labelledby="verify-title">
+<h3 id="verify-title">核对条件</h3>
+<p>核对单位、阈值边界和实际入围情况。可以输入一只预期通过或排除的股票复查。</p>
+<div class="fields">
+<label>核对日期<input type="date" id="verify-date"></label>
+<label>证券代码（可选）<input id="verify-code" maxlength="16" placeholder="例如 SZ000823"></label>
+</div>
+<div class="strategy-actions">
+<button type="button" id="verify-strategy" class="strategy-secondary">检查当前规则</button>
+<button type="button" id="copy-check" hidden>复制规则诊断摘要</button>
+</div><p id="copy-check-status" role="status"></p>
+<div id="strategy-verification" aria-live="polite"></div>
+</section>
+<details id="strategy-chat" class="strategy-section">
+<summary>Codex 聊天（自然语言编辑）</summary>
+<p>说出你想改的 B 线规则。能明确表达的条件会自动填入手动区，并列出变更。消息会发送给已登录的 Codex CLI。</p>
+<div id="strategy-messages" class="strategy-messages" role="log" aria-live="polite" hidden></div>
+<label for="strategy-message">策略描述</label>
+<textarea id="strategy-message" rows="3" maxlength="1600" placeholder="例如：只选收盘价低于 30 元且成交额至少 2 亿元的股票，B 线目标仓位设为 80%。"></textarea>
+<div class="strategy-actions">
+<button type="button" id="strategy-send" class="strategy-primary">发送并填入规则</button>
+<button type="button" id="strategy-undo" hidden>撤销本次修改</button>
+</div>
+</details>
+
+</div>
+<div class="box">
+<h2><i>03</i>实验参数</h2>
+{% for title, fields in [
+('持仓上限与交易成本',[('cap','单票目标上限（%）'),('minimum','每单最低佣金（元）'),('commission','双边佣金（基点/边）'),('tax','卖出税费（基点）'),('slip','滑点（基点/边）')]),
+('模型采样与复现',[('window','回看天数'),('samples','采样数'),('batch','批大小'),('seed','随机种子'),('temperature','温度 T'),('top_p','截断概率 top_p'),('top_k','截断数量 top_k')]),
+('冻结前填写的风险预算',[('risk','最大回撤上限（%）'),('improve','最低回撤改善（百分点）'),('sacrifice','容许收益损失（百分点）')])] %}
+<details><summary>{{title}}</summary><div class="fields">
+{% for k,label in fields %}<label>{{label}}<input name="{{k}}" type="number" step="any" required></label>{% endfor %}</div></details>
+{% endfor %}
+<label class="space">本轮假设<input name="hypothesis" maxlength="180"></label>
+<label id="confirm"><input type="checkbox" name="confirmed">我已复核数据、采样稳定性、风险预算和规则，未看过留出结果，同意锁定这一版。</label>
+<div class="run-actions">
+<button type="button" id="run">运行实验　→</button>
+<button type="button" class="stop-action" id="stop-main" disabled>终止回测</button>
+</div>
+<p id="error"></p>
+</div></form>
+<section><div class="box results"><div class="row"><h2>实验结果</h2><span id="badge">待运行</span></div>
+<div id="status"></div><button type="button" class="stop-action" id="stop-run" disabled>终止回测</button><div id="result"></div></div>
+<div class="box"><div class="row"><h2>本机运行记录</h2><div class="buttons"><button type="button" id="latest-benchmark">最近采样测时</button><button id="refresh">刷新</button></div></div><div id="history"></div></div>
+<div class="box">
+<div class="row"><h2>回测图</h2><button type="button" id="refresh-chart">刷新图表</button></div>
+<div id="chart-controls" class="chart-controls" hidden>
+<label for="chart-select">图表<select id="chart-select"></select></label>
+<button type="button" id="fit-chart" aria-pressed="true">切换到固定高度</button>
+<a id="open-chart" target="_blank" rel="noopener">整页打开 ↗</a>
+</div>
+<p id="chart-status" role="status">从运行记录选择一轮已完成的回测。</p>
+<button type="button" id="latest-chart">查看最近回测</button>
+<iframe id="chart-frame" title="Qlib 中文回测图" loading="lazy" hidden></iframe>
+</div></section>
+</div></main>
+<script>const defaults={{defaults|tojson}}, features={{features|tojson}}, featureGroups={{feature_groups|tojson}}, modes={{modes|tojson}}, sentiment={{sentiment|tojson}}, researchPreset={{research_preset|tojson}}</script>
+<script src="/static/app.js?v=local-delivery-1"></script>
+<script src="/static/strategy.js?v=sentiment-1"></script></body></html>
